@@ -7,7 +7,7 @@ const { t } = useLocale();
 
 const PRIMARY_CACHE_HEADERS = [
   "x-esa-cache",
-  "x-esa-edge",
+  "x-site-cache-status",
   "age",
   "cache-control",
   "cdn-cache-control",
@@ -19,7 +19,7 @@ const PRIMARY_CACHE_HEADERS = [
 ] as const;
 
 const EXTRA_HEADER_PATTERN =
-  /^(?:x-esa-|x-cache|x-nitro-|last-modified$|expires$|pragma$)/i;
+  /^(?:x-esa-|x-site-cache|x-swift-|ali-swift-|x-cache|x-nitro-|last-modified$|expires$|pragma$)/i;
 
 interface HeaderRow {
   name: string;
@@ -102,7 +102,7 @@ async function runProbe() {
       generatedAt,
       headers,
       summary: {
-        esaCache: res.headers.get("x-esa-cache"),
+        esaCache: [res.headers.get("x-site-cache-status"), res.headers.get("x-esa-cache")].filter(Boolean).join(" / ") || null,
         age: res.headers.get("age"),
         cacheControl: res.headers.get("cache-control"),
         cdnCacheControl: res.headers.get("cdn-cache-control"),
@@ -237,7 +237,7 @@ onUnmounted(() => {
               <th class="py-1.5 pr-3">#</th>
               <th class="py-1.5 pr-3">UTC</th>
               <th class="py-1.5 pr-3">Snapshot</th>
-              <th class="py-1.5 pr-3">X-ESA-Cache</th>
+              <th class="py-1.5 pr-3">Cache (L1 / L2)</th>
               <th class="py-1.5 pr-3">Age</th>
               <th class="py-1.5 pr-3">Cache-Control</th>
               <th class="py-1.5 text-right">RTT</th>
