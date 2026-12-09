@@ -176,8 +176,8 @@ async function triggerRevalidate(
           <p class="mt-1 mb-0 text-xs text-[var(--ink-secondary)]">
             {{
               isZh
-                ? "点击按钮触发刷新后，可自动探测 GET /revalidate 验证 X-ESA-Cache: MISS 与新快照 ID。"
-                : "Trigger any method below; auto-probe immediately re-fetches GET /revalidate to verify X-ESA-Cache: MISS and the new Snapshot ID."
+                ? "点击按钮触发刷新后，可自动探测 GET /revalidate 验证新快照 ID 与 Age 重置。"
+                : "Trigger any method below; auto-probe immediately re-fetches GET /revalidate to verify the new Snapshot ID and refreshed Age."
             }}
           </p>
         </div>
