@@ -432,11 +432,11 @@ onMounted(() => {
         {{ t("image.quality.desc") }}
       </p>
 
-      <div class="mt-5 space-y-5">
+      <div class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
         <article
           v-for="variant in qualityVariants"
           :key="variant.id"
-          class="rounded-xs border border-[var(--border)] bg-[var(--bg)] p-3"
+          class="min-w-0 rounded-xs border border-[var(--border)] bg-[var(--bg)] p-2.5"
         >
           <div class="mb-2 flex items-center justify-between gap-2">
             <span class="font-mono text-[11px] font-semibold text-[var(--ink)]">
@@ -446,13 +446,13 @@ onMounted(() => {
               q={{ variant.quality }} · webp
             </span>
           </div>
-          <div class="overflow-x-auto rounded-xs border border-[var(--border)] bg-[var(--surface)] p-2">
+          <div class="overflow-x-auto rounded-xs border border-[var(--border)] bg-[var(--surface)] p-1.5">
             <NuxtImg
               :id="variant.id"
               :src="staticImageSrc"
               :alt="`Architectural study compressed at quality ${variant.quality}`"
-              width="640"
-              height="400"
+              width="256"
+              height="160"
               densities="x1"
               format="webp"
               :quality="variant.quality"

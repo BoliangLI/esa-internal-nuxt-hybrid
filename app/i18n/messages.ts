@@ -232,7 +232,7 @@ const en = {
   "image.quality.eyebrow": "SAME-IMAGE QUALITY COMPARISON",
   "image.quality.heading": "Quality Effect (q=5 vs q=50 vs q=95)",
   "image.quality.desc":
-    "Same 1280 × 800 source resized to 640 × 400 WebP across three quality levels, rendered at raw pixel dimensions.",
+    "Same 1280 × 800 source resized to 256 × 160 WebP across three quality levels, placed side by side at raw pixel dimensions.",
   "image.quality.zoomOff": "1× Normal",
   "image.quality.zoomOn": "2.5× Detail Zoom",
   "image.quality.tierLow": "Low · quality=5",
@@ -534,7 +534,7 @@ const zh: Record<MessageKey, string> = {
   "image.quality.eyebrow": "同图质量压缩对比",
   "image.quality.heading": "质量对比（q=5 vs q=50 vs q=95）",
   "image.quality.desc":
-    "同一张图固定输出 640 × 400 WebP，仅改变质量参数，按真实像素尺寸直接渲染。",
+    "同一张图固定输出 256 × 160 WebP，并排对比三档质量参数，按真实像素尺寸直接渲染。",
   "image.quality.zoomOff": "1× 正常视图",
   "image.quality.zoomOn": "2.5× 细节放大",
   "image.quality.tierLow": "低质量 · quality=5",
