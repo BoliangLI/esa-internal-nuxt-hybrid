@@ -11,7 +11,7 @@
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
-    "@alicloud-esa/functions": "^0.1.0",
+    "@alicloud-esa/functions": "^0.1.1-beta.0",
     "@nuxt/image": "^2.2.1",
     "nuxt": "^4.7.1",
     "sharp": "^0.35.6",
