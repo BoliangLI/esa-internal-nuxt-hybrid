@@ -13,8 +13,8 @@ const remoteImageUrl =
 const staticImageSrc = new URL(staticArchitecture, "http://localhost").pathname;
 const publicImageSrc = "/images/public-horizon.png";
 
-const STATIC_ORIGINAL_BYTES = 846722;
-const PUBLIC_ORIGINAL_BYTES = 853227;
+const IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/*,*/*;q=0.8";
+const rawImgStyle = { width: "auto", height: "auto", maxWidth: "none" };
 
 const resizeVariants = [
   { id: "img-resize-64", key: "resize64" as const, labelKey: "image.resize.tier1" as const, width: 64, height: 40 },
@@ -40,15 +40,14 @@ type TelemetryKey =
   | "quality95";
 
 interface TelemetryState {
-  status: "loading" | "loaded" | "failed";
   dimensions: string;
-  rendered: string;
-  sizeSummary: string;
+  contentType: string;
+  size: string;
   url: string;
 }
 
 function emptyState(): TelemetryState {
-  return { status: "loading", dimensions: "", rendered: "--", sizeSummary: "--", url: "--" };
+  return { dimensions: "Loading...", contentType: "--", size: "--", url: "--" };
 }
 
 const telemetry = reactive<Record<TelemetryKey, TelemetryState>>({
@@ -63,113 +62,20 @@ const telemetry = reactive<Record<TelemetryKey, TelemetryState>>({
   quality95: emptyState(),
 });
 
-const resizeMode = ref<"actual" | "equal">("actual");
-const zoomQuality = ref(false);
-
-const activeBtnClass =
-  "cursor-pointer rounded-xs bg-[var(--ink)] px-2.5 py-1 font-medium text-white transition-colors";
-const inactiveBtnClass =
-  "cursor-pointer rounded-xs px-2.5 py-1 font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink)]";
-
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${bytes} B`;
 }
 
-function shortMime(mime: string | null): string {
-  if (!mime) return "";
-  const clean = mime.split(";")[0]?.trim().toLowerCase() ?? "";
-  return clean.startsWith("image/") ? clean.slice(6).toUpperCase() : clean;
-}
-
-function formatDecoded(state: TelemetryState) {
-  if (state.status === "loaded") return state.dimensions;
-  if (state.status === "failed") return t("image.telemetry.failed");
-  return t("image.telemetry.loading");
-}
-
 const fetchedByKey: Partial<Record<TelemetryKey, string>> = {};
 
-async function resolveSize(
-  key: TelemetryKey,
-  el: HTMLImageElement,
-  raw: string,
-  display: string,
-  originalBytes?: number,
-) {
-  if (!display || fetchedByKey[key] === display) return;
-  fetchedByKey[key] = display;
-
-  let bytes = 0;
-  let mime = "";
-
-  const entries = performance.getEntriesByName(raw) as PerformanceResourceTiming[];
-  const latest = entries[entries.length - 1];
-  if (latest) {
-    bytes = latest.decodedBodySize || latest.encodedBodySize || latest.transferSize || 0;
-    mime = (latest as PerformanceResourceTiming & { contentType?: string }).contentType || "";
-  }
-
-  if (display.startsWith("/")) {
-    try {
-      const res = await fetch(display, { cache: "force-cache" });
-      if (res.ok) {
-        mime = res.headers.get("content-type") || mime;
-        const blob = await res.blob();
-        if (blob.size > 0) {
-          bytes = blob.size;
-          if (typeof createImageBitmap === "function") {
-            try {
-              const bitmap = await createImageBitmap(blob);
-              const bw = bitmap.width;
-              const bh = bitmap.height;
-              bitmap.close?.();
-              if (bw > 0 && bh > 0) {
-                const density =
-                  el.naturalWidth > 0
-                    ? Math.round((bw / el.naturalWidth) * 10) / 10
-                    : 1;
-                telemetry[key].dimensions =
-                  density > 1.05
-                    ? `${bw} × ${bh}px (${density}× srcSet)`
-                    : `${bw} × ${bh}px`;
-              }
-            } catch {
-              // Keep img.naturalWidth fallback
-            }
-          }
-        } else {
-          const headerLen = Number(res.headers.get("content-length") || "0");
-          if (headerLen > 0) bytes = headerLen;
-        }
-      }
-    } catch {
-      // Keep performance timing fallback
-    }
-  }
-
-  const parts: string[] = [];
-  const fmt = shortMime(mime);
-  if (fmt) parts.push(fmt);
-  if (bytes > 0) {
-    let sizeText = formatBytes(bytes);
-    if (originalBytes && bytes < originalBytes) {
-      const pct = ((1 - bytes / originalBytes) * 100).toFixed(1);
-      sizeText += ` (-${pct}%)`;
-    }
-    parts.push(sizeText);
-  }
-  telemetry[key].sizeSummary = parts.length > 0 ? parts.join(" · ") : "--";
-}
-
-function readImage(
-  key: TelemetryKey,
-  el: HTMLImageElement | null,
-  originalBytes?: number,
-) {
+async function inspectImage(key: TelemetryKey, el: HTMLImageElement | null) {
   if (!el) return;
   const raw = el.currentSrc || el.getAttribute("src") || "";
+  if (!raw || fetchedByKey[key] === raw) return;
+  fetchedByKey[key] = raw;
+
   let display = raw;
   try {
     const parsed = new URL(raw, window.location.origin);
@@ -179,74 +85,68 @@ function readImage(
   } catch {
     // Keep raw string
   }
-  const rendered =
-    el.clientWidth > 0
-      ? `${Math.round(el.clientWidth)} × ${Math.round(el.clientHeight)}px`
-      : "--";
-  telemetry[key] = {
-    status: el.naturalWidth > 0 ? "loaded" : "failed",
-    dimensions:
-      el.naturalWidth > 0 ? `${el.naturalWidth} × ${el.naturalHeight}px` : "",
-    rendered,
-    sizeSummary: telemetry[key].url === display ? telemetry[key].sizeSummary : "--",
-    url: display,
-  };
-  if (el.naturalWidth > 0) {
-    void resolveSize(key, el, raw, display, originalBytes);
-  }
-}
 
-const imageTargets: Array<{ key: TelemetryKey; id: string; originalBytes?: number }> = [
-  { key: "remote", id: "img-remote" },
-  { key: "static", id: "img-static", originalBytes: STATIC_ORIGINAL_BYTES },
-  { key: "relative", id: "img-relative", originalBytes: PUBLIC_ORIGINAL_BYTES },
-  { key: "resize64", id: "img-resize-64", originalBytes: STATIC_ORIGINAL_BYTES },
-  { key: "resize256", id: "img-resize-256", originalBytes: STATIC_ORIGINAL_BYTES },
-  { key: "resize640", id: "img-resize-640", originalBytes: STATIC_ORIGINAL_BYTES },
-  { key: "quality5", id: "img-quality-5", originalBytes: STATIC_ORIGINAL_BYTES },
-  { key: "quality50", id: "img-quality-50", originalBytes: STATIC_ORIGINAL_BYTES },
-  { key: "quality95", id: "img-quality-95", originalBytes: STATIC_ORIGINAL_BYTES },
-];
+  let dimensions =
+    el.naturalWidth > 0 ? `${el.naturalWidth} × ${el.naturalHeight}px` : "Failed";
+  let contentType = "--";
+  let size = "--";
 
-function refreshRendered() {
-  for (const item of imageTargets) {
-    const img = document.getElementById(item.id) as HTMLImageElement | null;
-    if (img && img.clientWidth > 0) {
-      telemetry[item.key].rendered = `${Math.round(img.clientWidth)} × ${Math.round(img.clientHeight)}px`;
+  if (el.naturalWidth > 0 && display.startsWith("/")) {
+    try {
+      const res = await fetch(display, {
+        cache: "force-cache",
+        headers: { Accept: IMAGE_ACCEPT },
+      });
+      if (res.ok) {
+        const rawCt = res.headers.get("content-type");
+        if (rawCt) contentType = rawCt.split(";")[0]?.trim() || rawCt;
+        const blob = await res.blob();
+        if (blob.size > 0) {
+          size = formatBytes(blob.size);
+          if (typeof createImageBitmap === "function") {
+            try {
+              const bitmap = await createImageBitmap(blob);
+              if (bitmap.width > 0 && bitmap.height > 0) {
+                dimensions = `${bitmap.width} × ${bitmap.height}px`;
+              }
+              bitmap.close?.();
+            } catch {
+              // Keep naturalWidth/naturalHeight fallback
+            }
+          }
+        }
+      }
+    } catch {
+      // Keep fallback values
     }
   }
+
+  telemetry[key] = { dimensions, contentType, size, url: display };
 }
 
-watch(resizeMode, () => {
-  nextTick(() => {
-    requestAnimationFrame(() => refreshRendered());
-  });
-});
+const imageTargets: Array<{ key: TelemetryKey; id: string }> = [
+  { key: "remote", id: "img-remote" },
+  { key: "static", id: "img-static" },
+  { key: "relative", id: "img-relative" },
+  { key: "resize64", id: "img-resize-64" },
+  { key: "resize256", id: "img-resize-256" },
+  { key: "resize640", id: "img-resize-640" },
+  { key: "quality5", id: "img-quality-5" },
+  { key: "quality50", id: "img-quality-50" },
+  { key: "quality95", id: "img-quality-95" },
+];
 
-function inspectAll() {
+onMounted(() => {
   for (const item of imageTargets) {
     const img = document.getElementById(item.id) as HTMLImageElement | null;
     if (!img) continue;
     if (img.complete && img.naturalWidth > 0) {
-      readImage(item.key, img, item.originalBytes);
+      void inspectImage(item.key, img);
     } else {
-      img.addEventListener("load", () => readImage(item.key, img, item.originalBytes), {
-        once: true,
-      });
-      img.addEventListener("error", () => readImage(item.key, img, item.originalBytes), {
-        once: true,
-      });
+      img.addEventListener("load", () => void inspectImage(item.key, img), { once: true });
+      img.addEventListener("error", () => void inspectImage(item.key, img), { once: true });
     }
   }
-}
-
-onMounted(() => {
-  inspectAll();
-  window.addEventListener("resize", refreshRendered);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", refreshRendered);
 });
 </script>
 
@@ -283,8 +183,8 @@ onBeforeUnmount(() => {
       </p>
     </header>
 
-    <section class="grid gap-6 lg:grid-cols-3">
-      <article class="flex flex-col rounded-sm border border-[var(--border)] bg-[var(--surface)] p-4">
+    <section class="space-y-6">
+      <article class="rounded-sm border border-[var(--border)] bg-[var(--surface)] p-4">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             {{ t("image.card1.title") }}
@@ -298,53 +198,48 @@ onBeforeUnmount(() => {
           <code class="font-mono">image.domains</code>{{ t("image.card1.desc2") }}
           <code class="font-mono">/_ipx</code>{{ t("image.card1.desc3") }}
         </p>
-        <div class="mt-3 overflow-hidden rounded-xs border border-[var(--border)] bg-[var(--bg)] aspect-[16/10]">
+        <div class="mt-3 overflow-x-auto rounded-xs border border-[var(--border)] bg-[var(--bg)] p-2">
           <NuxtImg
             id="img-remote"
             :src="remoteImageUrl"
             :alt="t('image.card1.alt')"
             width="502"
             height="493"
+            densities="x1"
             format="webp"
             quality="75"
-            class="h-full w-full object-cover"
+            :style="rawImgStyle"
           />
         </div>
-        <div class="mt-auto pt-3">
-          <div class="space-y-1.5 rounded-xs border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 font-mono text-[11px]">
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.original") }}</span>
-              <span class="text-[var(--ink-secondary)]">1004 × 986px · PNG</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.decoded") }}</span>
-              <span class="text-[var(--ink)]">{{ formatDecoded(telemetry.remote) }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.rendered") }}</span>
-              <span class="text-[var(--ink-secondary)]">{{ telemetry.remote.rendered }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.size") }}</span>
-              <span class="text-[var(--ink)]">{{ telemetry.remote.sizeSummary }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.resolvedUrl") }}</span>
-              <a
-                :href="telemetry.remote.url"
-                target="_blank"
-                rel="noreferrer"
-                class="min-w-0 truncate text-right text-[var(--accent)] no-underline hover:underline"
-                :title="telemetry.remote.url"
-              >
-                {{ telemetry.remote.url }}
-              </a>
-            </div>
+        <div class="mt-3 space-y-1 rounded-xs border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-[11px]">
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Dimensions</span>
+            <span class="text-[var(--ink)]">{{ telemetry.remote.dimensions }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Content-Type</span>
+            <span class="text-[var(--ink)]">{{ telemetry.remote.contentType }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Size</span>
+            <span class="text-[var(--ink)]">{{ telemetry.remote.size }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">URL</span>
+            <a
+              :href="telemetry.remote.url"
+              target="_blank"
+              rel="noreferrer"
+              class="min-w-0 truncate text-right text-[var(--accent)] no-underline hover:underline"
+              :title="telemetry.remote.url"
+            >
+              {{ telemetry.remote.url }}
+            </a>
           </div>
         </div>
       </article>
 
-      <article class="flex flex-col rounded-sm border border-[var(--border)] bg-[var(--surface)] p-4">
+      <article class="rounded-sm border border-[var(--border)] bg-[var(--surface)] p-4">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             {{ t("image.card2.title") }}
@@ -360,53 +255,48 @@ onBeforeUnmount(() => {
           <code class="font-mono">/_nuxt/</code>
           {{ t("image.card2.desc3") }}
         </p>
-        <div class="mt-3 overflow-hidden rounded-xs border border-[var(--border)] bg-[var(--bg)] aspect-[16/10]">
+        <div class="mt-3 overflow-x-auto rounded-xs border border-[var(--border)] bg-[var(--bg)] p-2">
           <NuxtImg
             id="img-static"
             :src="staticImageSrc"
             :alt="t('image.card2.alt')"
             width="640"
             height="400"
+            densities="x1"
             format="webp"
             quality="75"
-            class="h-full w-full object-cover"
+            :style="rawImgStyle"
           />
         </div>
-        <div class="mt-auto pt-3">
-          <div class="space-y-1.5 rounded-xs border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 font-mono text-[11px]">
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.original") }}</span>
-              <span class="text-[var(--ink-secondary)]">1280 × 800px · 847 KB PNG</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.decoded") }}</span>
-              <span class="text-[var(--ink)]">{{ formatDecoded(telemetry.static) }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.rendered") }}</span>
-              <span class="text-[var(--ink-secondary)]">{{ telemetry.static.rendered }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.size") }}</span>
-              <span class="text-[var(--ink)]">{{ telemetry.static.sizeSummary }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.resolvedUrl") }}</span>
-              <a
-                :href="telemetry.static.url"
-                target="_blank"
-                rel="noreferrer"
-                class="min-w-0 truncate text-right text-[var(--accent)] no-underline hover:underline"
-                :title="telemetry.static.url"
-              >
-                {{ telemetry.static.url }}
-              </a>
-            </div>
+        <div class="mt-3 space-y-1 rounded-xs border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-[11px]">
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Dimensions</span>
+            <span class="text-[var(--ink)]">{{ telemetry.static.dimensions }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Content-Type</span>
+            <span class="text-[var(--ink)]">{{ telemetry.static.contentType }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Size</span>
+            <span class="text-[var(--ink)]">{{ telemetry.static.size }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">URL</span>
+            <a
+              :href="telemetry.static.url"
+              target="_blank"
+              rel="noreferrer"
+              class="min-w-0 truncate text-right text-[var(--accent)] no-underline hover:underline"
+              :title="telemetry.static.url"
+            >
+              {{ telemetry.static.url }}
+            </a>
           </div>
         </div>
       </article>
 
-      <article class="flex flex-col rounded-sm border border-[var(--border)] bg-[var(--surface)] p-4">
+      <article class="rounded-sm border border-[var(--border)] bg-[var(--surface)] p-4">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             {{ t("image.card3.title") }}
@@ -421,91 +311,60 @@ onBeforeUnmount(() => {
           {{ t("image.card3.desc2") }}
           <code class="font-mono">/_ipx</code>{{ t("image.card3.desc3") }}
         </p>
-        <div class="mt-3 overflow-hidden rounded-xs border border-[var(--border)] bg-[var(--bg)] aspect-[16/10]">
+        <div class="mt-3 overflow-x-auto rounded-xs border border-[var(--border)] bg-[var(--bg)] p-2">
           <NuxtImg
             id="img-relative"
             :src="publicImageSrc"
             :alt="t('image.card3.alt')"
             width="640"
             height="400"
+            densities="x1"
             format="webp"
             quality="75"
-            class="h-full w-full object-cover"
+            :style="rawImgStyle"
           />
         </div>
-        <div class="mt-auto pt-3">
-          <div class="space-y-1.5 rounded-xs border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 font-mono text-[11px]">
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.original") }}</span>
-              <span class="text-[var(--ink-secondary)]">1280 × 800px · 853 KB PNG</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.decoded") }}</span>
-              <span class="text-[var(--ink)]">{{ formatDecoded(telemetry.relative) }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.rendered") }}</span>
-              <span class="text-[var(--ink-secondary)]">{{ telemetry.relative.rendered }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.size") }}</span>
-              <span class="text-[var(--ink)]">{{ telemetry.relative.sizeSummary }}</span>
-            </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.resolvedUrl") }}</span>
-              <a
-                :href="telemetry.relative.url"
-                target="_blank"
-                rel="noreferrer"
-                class="min-w-0 truncate text-right text-[var(--accent)] no-underline hover:underline"
-                :title="telemetry.relative.url"
-              >
-                {{ telemetry.relative.url }}
-              </a>
-            </div>
+        <div class="mt-3 space-y-1 rounded-xs border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-[11px]">
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Dimensions</span>
+            <span class="text-[var(--ink)]">{{ telemetry.relative.dimensions }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Content-Type</span>
+            <span class="text-[var(--ink)]">{{ telemetry.relative.contentType }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">Size</span>
+            <span class="text-[var(--ink)]">{{ telemetry.relative.size }}</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="shrink-0 text-[var(--ink-muted)]">URL</span>
+            <a
+              :href="telemetry.relative.url"
+              target="_blank"
+              rel="noreferrer"
+              class="min-w-0 truncate text-right text-[var(--accent)] no-underline hover:underline"
+              :title="telemetry.relative.url"
+            >
+              {{ telemetry.relative.url }}
+            </a>
           </div>
         </div>
       </article>
     </section>
 
     <section class="rounded-sm border border-[var(--border)] bg-[var(--surface)] p-5">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div class="max-w-2xl">
-          <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-            {{ t("image.resize.eyebrow") }}
-          </span>
-          <h2 class="mt-1 text-base font-semibold text-[var(--ink)]">
-            {{ t("image.resize.heading") }}
-          </h2>
-          <p class="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            {{ t("image.resize.desc") }}
-          </p>
-        </div>
-        <div class="inline-flex rounded-xs border border-[var(--border)] bg-[var(--bg)] p-0.5 font-mono text-[11px]">
-          <button
-            type="button"
-            :class="resizeMode === 'actual' ? activeBtnClass : inactiveBtnClass"
-            @click="resizeMode = 'actual'"
-          >
-            {{ t("image.resize.modeActual") }}
-          </button>
-          <button
-            type="button"
-            :class="resizeMode === 'equal' ? activeBtnClass : inactiveBtnClass"
-            @click="resizeMode = 'equal'"
-          >
-            {{ t("image.resize.modeEqual") }}
-          </button>
-        </div>
-      </div>
+      <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+        {{ t("image.resize.eyebrow") }}
+      </span>
+      <h2 class="mt-1 text-base font-semibold text-[var(--ink)]">
+        {{ t("image.resize.heading") }}
+      </h2>
+      <p class="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        {{ t("image.resize.desc") }}
+      </p>
 
-      <div
-        :class="
-          resizeMode === 'equal'
-            ? 'mt-5 grid gap-5 md:grid-cols-3'
-            : 'mt-5 flex flex-wrap items-end gap-5'
-        "
-      >
+      <div class="mt-5 flex flex-wrap items-end gap-5">
         <article
           v-for="variant in resizeVariants"
           :key="variant.id"
@@ -519,13 +378,7 @@ onBeforeUnmount(() => {
               q=75 · webp
             </span>
           </div>
-          <div
-            :style="{
-              width: resizeMode === 'equal' ? '100%' : `${variant.width}px`,
-              maxWidth: '100%',
-            }"
-            class="overflow-hidden rounded-xs border border-[var(--border)] bg-[var(--surface)] aspect-[16/10]"
-          >
+          <div class="overflow-x-auto rounded-xs border border-[var(--border)] bg-[var(--surface)] p-2">
             <NuxtImg
               :id="variant.id"
               :src="staticImageSrc"
@@ -535,24 +388,24 @@ onBeforeUnmount(() => {
               densities="x1"
               format="webp"
               quality="75"
-              class="h-full w-full object-cover"
+              :style="rawImgStyle"
             />
           </div>
-          <div class="mt-3 min-w-[210px] space-y-1 font-mono text-[11px]">
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.decoded") }}</span>
-              <span class="text-[var(--ink)]">{{ formatDecoded(telemetry[variant.key]) }}</span>
+          <div class="mt-3 min-w-[220px] space-y-1 font-mono text-[11px]">
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">Dimensions</span>
+              <span class="text-[var(--ink)]">{{ telemetry[variant.key].dimensions }}</span>
             </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.rendered") }}</span>
-              <span class="text-[var(--ink-secondary)]">{{ telemetry[variant.key].rendered }}</span>
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">Content-Type</span>
+              <span class="text-[var(--ink)]">{{ telemetry[variant.key].contentType }}</span>
             </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.size") }}</span>
-              <span class="text-[var(--ink)]">{{ telemetry[variant.key].sizeSummary }}</span>
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">Size</span>
+              <span class="text-[var(--ink)]">{{ telemetry[variant.key].size }}</span>
             </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.resolvedUrl") }}</span>
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">URL</span>
               <a
                 :href="telemetry[variant.key].url"
                 target="_blank"
@@ -569,51 +422,31 @@ onBeforeUnmount(() => {
     </section>
 
     <section class="rounded-sm border border-[var(--border)] bg-[var(--surface)] p-5">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div class="max-w-2xl">
-          <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-            {{ t("image.quality.eyebrow") }}
-          </span>
-          <h2 class="mt-1 text-base font-semibold text-[var(--ink)]">
-            {{ t("image.quality.heading") }}
-          </h2>
-          <p class="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            {{ t("image.quality.desc") }}
-          </p>
-        </div>
-        <div class="inline-flex rounded-xs border border-[var(--border)] bg-[var(--bg)] p-0.5 font-mono text-[11px]">
-          <button
-            type="button"
-            :class="!zoomQuality ? activeBtnClass : inactiveBtnClass"
-            @click="zoomQuality = false"
-          >
-            {{ t("image.quality.zoomOff") }}
-          </button>
-          <button
-            type="button"
-            :class="zoomQuality ? activeBtnClass : inactiveBtnClass"
-            @click="zoomQuality = true"
-          >
-            {{ t("image.quality.zoomOn") }}
-          </button>
-        </div>
-      </div>
+      <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+        {{ t("image.quality.eyebrow") }}
+      </span>
+      <h2 class="mt-1 text-base font-semibold text-[var(--ink)]">
+        {{ t("image.quality.heading") }}
+      </h2>
+      <p class="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        {{ t("image.quality.desc") }}
+      </p>
 
-      <div class="mt-5 grid gap-5 lg:grid-cols-3">
+      <div class="mt-5 space-y-5">
         <article
           v-for="variant in qualityVariants"
           :key="variant.id"
-          class="flex flex-col rounded-xs border border-[var(--border)] bg-[var(--bg)] p-3"
+          class="rounded-xs border border-[var(--border)] bg-[var(--bg)] p-3"
         >
           <div class="mb-2 flex items-center justify-between gap-2">
             <span class="font-mono text-[11px] font-semibold text-[var(--ink)]">
               {{ t(variant.labelKey) }}
             </span>
             <span class="font-mono text-[10px] text-[var(--ink-muted)]">
-              640 × 400 · webp
+              q={{ variant.quality }} · webp
             </span>
           </div>
-          <div class="overflow-hidden rounded-xs border border-[var(--border)] bg-[var(--surface)] aspect-[16/10]">
+          <div class="overflow-x-auto rounded-xs border border-[var(--border)] bg-[var(--surface)] p-2">
             <NuxtImg
               :id="variant.id"
               :src="staticImageSrc"
@@ -623,24 +456,24 @@ onBeforeUnmount(() => {
               densities="x1"
               format="webp"
               :quality="variant.quality"
-              :style="{
-                transform: zoomQuality ? 'scale(2.5)' : 'scale(1)',
-                transformOrigin: 'center',
-              }"
-              class="h-full w-full object-cover transition-transform duration-200"
+              :style="rawImgStyle"
             />
           </div>
           <div class="mt-3 space-y-1 font-mono text-[11px]">
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.decoded") }}</span>
-              <span class="text-[var(--ink)]">{{ formatDecoded(telemetry[variant.key]) }}</span>
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">Dimensions</span>
+              <span class="text-[var(--ink)]">{{ telemetry[variant.key].dimensions }}</span>
             </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.size") }}</span>
-              <span class="text-[var(--ink)]">{{ telemetry[variant.key].sizeSummary }}</span>
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">Content-Type</span>
+              <span class="text-[var(--ink)]">{{ telemetry[variant.key].contentType }}</span>
             </div>
-            <div class="flex items-start justify-between gap-2">
-              <span class="shrink-0 text-[var(--ink-muted)]">{{ t("image.telemetry.resolvedUrl") }}</span>
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">Size</span>
+              <span class="text-[var(--ink)]">{{ telemetry[variant.key].size }}</span>
+            </div>
+            <div class="flex items-start justify-between gap-3">
+              <span class="shrink-0 text-[var(--ink-muted)]">URL</span>
               <a
                 :href="telemetry[variant.key].url"
                 target="_blank"
