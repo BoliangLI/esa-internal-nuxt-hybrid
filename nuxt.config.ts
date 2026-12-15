@@ -26,55 +26,13 @@ export default defineNuxtConfig({
     "/revalidate": {
       isr: 60,
       headers: {
-        "Cache-Tag": "revalidate-demo, rev-shared, rev-hub",
+        "Cache-Tag": "revalidate-demo",
       },
     },
     "/revalidate/_payload.json": {
       isr: 60,
       headers: {
-        "Cache-Tag": "revalidate-demo, rev-shared, rev-hub",
-      },
-    },
-    "/revalidate/alpha/**": {
-      isr: 60,
-      headers: {
-        "Cache-Tag": "rev-shared, rev-group-a, rev-item-alpha, rev-qs",
-      },
-    },
-    "/revalidate/beta/**": {
-      isr: 60,
-      headers: {
-        "Cache-Tag": "rev-shared, rev-group-b, rev-item-beta",
-      },
-    },
-    "/revalidate/control/**": {
-      isr: 60,
-      headers: {
-        "Cache-Tag": "rev-control",
-      },
-    },
-    "/api/revalidate-feed/catalog": {
-      isr: 60,
-      headers: {
-        "Cache-Tag": "rev-shared, rev-group-a, rev-data",
-      },
-    },
-    "/api/revalidate-feed/pricing": {
-      isr: 60,
-      headers: {
-        "Cache-Tag": "rev-shared, rev-group-b, rev-data",
-      },
-    },
-    "/api/revalidate-feed/query": {
-      isr: 60,
-      headers: {
-        "Cache-Tag": "rev-shared, rev-qs, rev-data",
-      },
-    },
-    "/api/revalidate-feed/control": {
-      isr: 60,
-      headers: {
-        "Cache-Tag": "rev-control",
+        "Cache-Tag": "revalidate-demo",
       },
     },
     "/ssr": { ssr: true },

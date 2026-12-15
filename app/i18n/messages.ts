@@ -61,7 +61,7 @@ const en = {
     "After 10 seconds, the first request serves the previous snapshot and triggers background regeneration.",
   "overview.route.revalidate.mode": "Revalidate",
   "overview.route.revalidate.summary":
-    "60s ISR test page covering all Nuxt/Nitro on-demand refresh methods: @alicloud-esa/functions and POST /__esa_revalidate.",
+    "Refresh /revalidate by URL or Tag using the SDK or Webhook.",
   "overview.route.ssr.mode": "SSR",
   "overview.route.ssr.summary":
     "Rendered on the server on every request with header and query parameter inspection.",
@@ -365,7 +365,7 @@ const zh: Record<MessageKey, string> = {
     "10 秒到期后，首次请求返回旧快照，同时触发后台重新生成。",
   "overview.route.revalidate.mode": "按需刷新",
   "overview.route.revalidate.summary":
-    "60 秒 ISR 按需刷新测试页，覆盖 Nuxt/Nitro 全部刷新方式：@alicloud-esa/functions 与 POST /__esa_revalidate。",
+    "通过 SDK 或 Webhook，按 URL 或 Tag 刷新 /revalidate 页面。",
   "overview.route.ssr.mode": "SSR",
   "overview.route.ssr.summary":
     "每次请求均在服务端实时渲染，支持请求头与查询参数透视。",
