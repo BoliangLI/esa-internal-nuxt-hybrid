@@ -193,6 +193,7 @@ async function runProbe() {
                 <td class="whitespace-nowrap px-4 py-3.5 text-right">
                   <NuxtLink
                     :to="item.path"
+                    :no-prefetch="['/isr', '/revalidate'].includes(item.path)"
                     class="font-mono text-xs font-medium text-[var(--accent)] no-underline hover:text-[var(--accent-hover)] hover:underline"
                   >
                     {{ t("overview.matrix.open") }}

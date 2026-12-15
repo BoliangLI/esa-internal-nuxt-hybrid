@@ -81,6 +81,7 @@ const navItems: Array<{ to: string; labelKey: MessageKey }> = [
             v-for="item in navItems"
             :key="item.to"
             :to="item.to"
+            :no-prefetch="['/isr', '/revalidate'].includes(item.to)"
             class="whitespace-nowrap rounded-sm px-2 py-1 text-xs font-medium no-underline transition-colors"
             :class="
               route.path === item.to

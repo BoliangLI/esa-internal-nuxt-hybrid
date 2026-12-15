@@ -13,16 +13,19 @@ interface CookieNote {
 
 const displayNameCookie = useCookie<string>("esa_nuxt_name", {
   default: () => "Guest",
+  path: "/csr",
   maxAge: 60 * 60 * 24,
 });
 
 const roleCookie = useCookie<string>("esa_nuxt_role", {
   default: () => "viewer",
+  path: "/csr",
   maxAge: 60 * 60 * 24,
 });
 
 const notesCookie = useCookie<CookieNote[]>("esa_nuxt_notes", {
   default: () => [],
+  path: "/csr",
   maxAge: 60 * 60 * 24,
 });
 
