@@ -32,9 +32,7 @@ const navItems: Array<{ to: string; labelKey: MessageKey }> = [
               to="/"
               class="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight text-[var(--ink)] no-underline"
             >
-              <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-[var(--ink)] font-mono text-[10px] font-bold text-white">
-                ESA
-              </span>
+              <span class="framework-logo" aria-hidden="true"></span>
               <span class="whitespace-nowrap">{{ t("app.brand") }}</span>
             </NuxtLink>
             <span class="hidden whitespace-nowrap rounded-sm border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] leading-none text-[var(--ink-muted)] sm:inline-block">

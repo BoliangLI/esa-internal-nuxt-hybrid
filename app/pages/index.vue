@@ -121,24 +121,27 @@ async function runProbe() {
 </script>
 
 <template>
-  <div class="space-y-10">
-    <section class="border-t-2 border-[var(--ink)] pt-6">
-      <div class="flex flex-wrap items-center gap-2 font-mono text-xs text-[var(--ink-muted)]">
+  <div class="framework-home space-y-10">
+    <section class="hero">
+      <div class="hero-kicker">
         <span>{{ t("overview.eyebrow.brand") }}</span>
         <span aria-hidden="true">/</span>
         <span>{{ t("overview.eyebrow.tag") }}</span>
       </div>
-      <h1 class="mt-3 text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-3xl">
+      <h1>
         {{ t("overview.heading") }}
       </h1>
-      <p class="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+      <p>
         {{ t("overview.intro.beforeCode") }}
         <code class="rounded-xs bg-[var(--surface-subtle)] px-1 py-0.5 text-xs">routeRules</code>{{ t("overview.intro.afterCode") }}
       </p>
-      <div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border)] pt-4 font-mono text-xs text-[var(--ink-muted)]">
-        <span>{{ t("overview.meta.indexMode") }}</span>
-        <span>{{ t("overview.meta.builtUtc", { time: buildInfo?.builtAt ?? "" }) }}</span>
-        <span>{{ t("overview.meta.framework") }}</span>
+      <div class="hero-actions">
+        <a href="#matrix-heading">
+          {{ t("hero.routes") }} <span aria-hidden="true">↓</span>
+        </a>
+        <NuxtLink to="/ssr">
+          {{ t("hero.ssr") }} <span aria-hidden="true">↗</span>
+        </NuxtLink>
       </div>
     </section>
 
@@ -203,6 +206,12 @@ async function runProbe() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div class="build-details">
+        <span>{{ t("overview.meta.indexMode") }}</span>
+        <span>{{ t("overview.meta.builtUtc", { time: buildInfo?.builtAt ?? "" }) }}</span>
+        <span>{{ t("overview.meta.framework") }}</span>
       </div>
     </section>
 

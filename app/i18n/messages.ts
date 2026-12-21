@@ -36,8 +36,10 @@ const en = {
 
   // Overview page
   "overview.pageTitle": "ESA Nuxt Hybrid Rendering Template",
-  "overview.eyebrow.brand": "ALIBABA CLOUD ESA PAGES",
-  "overview.eyebrow.tag": "HYBRID RENDERING REFERENCE",
+  "overview.eyebrow.brand": "ESA Pages",
+  "overview.eyebrow.tag": "Hybrid rendering",
+  "hero.routes": "Explore routes",
+  "hero.ssr": "Try SSR",
   "overview.heading": "ESA Nuxt Hybrid Rendering Template",
   "overview.intro.beforeCode": "A hybrid rendering workbench built with Nuxt 4 and Nitro",
   "overview.intro.afterCode":
@@ -341,8 +343,10 @@ const zh: Record<MessageKey, string> = {
 
   // Overview page
   "overview.pageTitle": "ESA Nuxt 混合渲染模板",
-  "overview.eyebrow.brand": "阿里云 ESA PAGES",
-  "overview.eyebrow.tag": "混合渲染参考模板",
+  "overview.eyebrow.brand": "ESA Pages",
+  "overview.eyebrow.tag": "混合渲染",
+  "hero.routes": "浏览路由",
+  "hero.ssr": "体验 SSR",
   "overview.heading": "ESA Nuxt 混合渲染模板",
   "overview.intro.beforeCode": "基于 Nuxt 4 与 Nitro",
   "overview.intro.afterCode":
